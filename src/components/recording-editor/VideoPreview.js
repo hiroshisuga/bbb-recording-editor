@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useEditorI18n } from './i18n';
 import VideoBufferStatus from './VideoBufferStatus';
 import { createVideoTrace } from './videoTrace';
-import { bufferedAhead, synchronizationRate } from './videoSync';
+import { bufferedAhead, synchronizationRate, videoTarget } from './videoSync';
 import { createVideoCatchUp } from './videoCatchUp';
 
 const SEEK_SETTLE_MS = 750;
@@ -39,9 +39,10 @@ export default function VideoPreview({ clip, time, playing, rate, seekVersion = 
     let correctionAfter = 0;
     let driftSince = null;
     let warned = false;
+    let holdingEnd = false;
     warningDismissed.current = false;
     let catchUp;
-    const trace = createVideoTrace(video, () => ({ ...desired.current, waiting, correctionAfter, autoSeekInFlight: false,
+    const trace = createVideoTrace(video, () => ({ ...desired.current, waiting, correctionAfter, holdingEnd, autoSeekInFlight: false,
       syncPolicy: 'progress-based-playback-rate', ...catchUp?.snapshot(performance.now()) }));
     if (desired.current.clip.kind === 'deskshare') catchUp = createVideoCatchUp(video, (event, values) => trace.log(event, values));
     setError('');
@@ -63,26 +64,38 @@ export default function VideoPreview({ clip, time, playing, rate, seekVersion = 
       let playbackRate = current.rate;
       // Raw WebM can keep a nonzero container timeline. Seeking to elapsed
       // seconds alone repeatedly seeks before its first frame and freezes it.
-      const origin = Math.max(0, Number(current.clip.start_pts) || 0);
-      let position = origin + Math.max(0, (current.time - current.clip.start_ms) / 1000);
-      if (Number.isFinite(video.duration) && video.duration >= origin) {
-        position = Math.min(position, Math.max(origin, video.duration - 0.001));
-      }
+      const target = videoTarget(current.clip, current.time, video.duration);
+      let position = target.position;
       // Audio ticks keep the same version. Only a new user destination may
       // cancel an obsolete seek AND its pending raw-media network request.
       const requestedSeek = current.seekVersion !== appliedSeekVersion;
       appliedSeekVersion = current.seekVersion;
       const now = performance.now();
-      const drift = position - video.currentTime;
       // A normal pause may leave a tolerated clock offset. Seeking even 0.14 s
       // can re-decode a very long GOP. Still honor actual paused-position edits
       // and explicit seek versions, including fine edits below this tolerance.
       const pausedMove = !current.playing && pausedPosition !== null && position !== pausedPosition;
       pausedPosition = current.playing ? null : position;
-      const precise = !positioned || requestedSeek || pausedMove || (!current.playing && Math.abs(drift) > PAUSE_DRIFT_SECONDS);
-      const preciseReason = requestedSeek ? 'user-seek' : !positioned ? 'initial-position' : 'paused-position';
+      // play() on an ended element restarts it at zero. Hold the final frame
+      // even if the video reaches EOF slightly before the audio clock does.
+      // An explicit destination before EOF must still seek and resume normally.
+      const seekBeforeEnd = !target.pastEnd && (!positioned || requestedSeek || pausedMove);
+      const holdEnd = target.pastEnd || (video.ended && !seekBeforeEnd);
+      const enteringHold = holdEnd && !holdingEnd;
+      holdingEnd = holdEnd;
+      if (holdEnd) {
+        if (!video.paused) video.pause();
+        waiting = false;
+        if (!target.pastEnd) position = video.currentTime;
+        if (enteringHold) trace.log('hold-last-frame', { reason: target.pastEnd ? 'timeline-past-video-end' : 'media-ended' });
+      }
+      const drift = position - video.currentTime;
+      const precise = !positioned || requestedSeek || pausedMove || (holdEnd && target.pastEnd && Math.abs(drift) > 0.01)
+        || (!current.playing && Math.abs(drift) > PAUSE_DRIFT_SECONDS);
+      const preciseReason = requestedSeek ? 'user-seek' : !positioned ? 'initial-position'
+        : holdEnd && target.pastEnd ? 'media-end' : 'paused-position';
       if (requestedSeek) trace.log('user-seek');
-      if (requestedSeek || !current.playing) {
+      if (requestedSeek || !current.playing || holdEnd) {
         catchUp?.reset();
         driftSince = null;
         if (warned) { warned = false; setSyncWarning(false); }
@@ -112,7 +125,7 @@ export default function VideoPreview({ clip, time, playing, rate, seekVersion = 
             try { video.currentTime = position; } catch (cause) { fail(cause); return; }
             trace.log('seek-assigned', { reason: preciseReason, toS: position });
           }
-        } else if (current.playing) {
+        } else if (current.playing && !holdEnd) {
           // A long-GOP raw video can take seconds to seek even within a fully
           // buffered range. Follow the audio by rate only, regardless of drift,
           // so completing an expensive seek cannot trigger another one.
@@ -146,7 +159,7 @@ export default function VideoPreview({ clip, time, playing, rate, seekVersion = 
           } else { fail(cause); return; }
         }
       }
-      if (current.playing && video.paused && !pendingPlay) {
+      if (current.playing && !holdEnd && !video.ended && video.paused && !pendingPlay) {
         const token = {};
         pendingPlay = token;
         try {
@@ -160,7 +173,7 @@ export default function VideoPreview({ clip, time, playing, rate, seekVersion = 
     const mediaError = () => { if (video.error) fail(video.error); };
     const bufferWaiting = () => { waiting = true; catchUp?.waiting(performance.now()); video.playbackRate = desired.current.rate; };
     const bufferReady = event => { waiting = false; catchUp?.ready(performance.now()); sync(event); };
-    const events = ['loadedmetadata', 'loadeddata', 'seeked'];
+    const events = ['loadedmetadata', 'loadeddata', 'durationchange', 'seeked', 'ended'];
     events.forEach(name => video.addEventListener(name, sync));
     video.addEventListener('error', mediaError);
     video.addEventListener('waiting', bufferWaiting);

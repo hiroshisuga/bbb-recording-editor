@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 import { useEditorI18n } from './i18n';
-import { bufferedAhead } from './videoSync';
+import { bufferedAhead, videoTarget } from './videoSync';
 
 export default function VideoBufferStatus({ videoRef, clip, time, playing, rate = 1, attempt }) {
   const { t } = useEditorI18n();
@@ -19,15 +19,11 @@ export default function VideoBufferStatus({ videoRef, clip, time, playing, rate 
       const current = latest.current;
       const position = video.currentTime;
       const ready = video.readyState >= 1 && Number.isFinite(position);
-      const origin = Math.max(0, Number(current.clip.start_pts) || 0);
-      let target = origin + Math.max(0, (current.time - current.clip.start_ms) / 1000);
-      if (Number.isFinite(video.duration) && video.duration >= origin) {
-        target = Math.min(target, Math.max(origin, video.duration - 0.001));
-      }
+      const { position: target, pastEnd } = videoTarget(current.clip, current.time, video.duration);
       const drift = ready ? target - position : null;
       const videoRate = Number(video.playbackRate.toFixed(2));
       const state = video.error ? 'error' : !ready ? 'loading' : video.seeking ? 'seeking'
-        : video.ended ? 'ended' : !current.playing ? 'paused'
+        : video.ended || (pastEnd && Math.abs(drift) <= 0.15) ? 'ended' : !current.playing ? 'paused'
           : waiting || video.readyState < 3 ? 'waiting'
             : drift > 0.15 && videoRate > current.rate + 0.01 ? 'catchingUp'
               : drift > 0.15 || (drift < -0.15 && videoRate < current.rate - 0.01) ? 'syncing' : 'playing';
@@ -39,7 +35,7 @@ export default function VideoBufferStatus({ videoRef, clip, time, playing, rate 
       };
       setSample(previous => previous && previous.ahead === next.ahead && previous.drift === next.drift && previous.state === next.state && previous.videoRate === next.videoRate ? previous : next);
     };
-    const events = ['progress', 'waiting', 'canplay', 'playing', 'seeking', 'seeked', 'loadedmetadata', 'loadeddata', 'emptied', 'pause', 'play', 'ratechange', 'ended', 'error'];
+    const events = ['progress', 'waiting', 'canplay', 'playing', 'seeking', 'seeked', 'loadedmetadata', 'loadeddata', 'durationchange', 'emptied', 'pause', 'play', 'ratechange', 'ended', 'error'];
     events.forEach(name => video.addEventListener(name, update));
     const timer = setInterval(update, 500);
     update();
@@ -58,7 +54,7 @@ export default function VideoBufferStatus({ videoRef, clip, time, playing, rate 
   const stateSuffix = compact && ['catchingUp', 'syncing'].includes(state) ? 'Compact' : '';
   return <div className={`re-video-buffer${compact ? ' re-video-buffer--compact' : ''}`} role="group" aria-label={t('videoBufferDiagnostics')} title={t('videoBufferHint')} data-state={state}>
     <span>{t(`videoBufferAhead${suffix}`, { seconds: sample?.ahead ?? '—' })}</span>
-    <span>{difference}</span>
+    {state !== 'ended' && <span>{difference}</span>}
     <span>{t(`videoState_${state}${stateSuffix}`, { rate: sample?.videoRate ?? rate })}</span>
   </div>;
 }

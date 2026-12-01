@@ -105,3 +105,12 @@ test('records finite and unknown duration distinctly and observes browser downlo
   expect(records().at(-1).event).toBe('media:suspend');
   expect(video.pause).not.toHaveBeenCalled(); expect(video.load).not.toHaveBeenCalled();
 });
+
+test('records held final frames and EOF separately from playback drift', () => {
+  window.bbbEditorVideoDebug = true;
+  current.time = 1800000; current.holdingEnd = true; media.time = 630;
+  Object.defineProperty(video, 'ended', { get: () => true });
+  trace = createVideoTrace(video, () => current);
+  expect(records()[0]).toEqual(expect.objectContaining({ targetTimeS: 630, videoTimeS: 630,
+    pastEnd: true, holdingEnd: true, ended: true, driftS: 0 }));
+});
