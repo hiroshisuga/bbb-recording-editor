@@ -10,6 +10,9 @@ import CutChimeMenu from './CutChimeMenu';
 import TimelineContextMenu from './TimelineContextMenu';
 import SelectionMarkers, { SelectionOffscreen, validSelection as isValidSelection, releaseCompleteSelection } from './SelectionMarkers';
 import VideoPreview from './VideoPreview';
+import VideoTrackClip from './VideoTrackClip';
+import MissingScreenVideoWarning from './MissingScreenVideoWarning';
+import { markMissingScreenVideo, retainedScreenVideoGaps } from './videoAvailability';
 import MeetingList from './MeetingList';
 import OrphanDeleteDialog from './OrphanDeleteDialog';
 import EditorDialog from './EditorDialog';
@@ -260,7 +263,7 @@ function Timeline({ recording, videos, videoTitles, edit, change, selection, set
     <div className="re-track-timeline" style={{ width: `${zoom * 100}%` }} {...pointerHandlers}>
     {showContent && <ContentTrack segments={contentSegments} duration={duration} setSelection={setSelection} seek={seek} />}
     {mediaTracks.map(({ kind, assets }) => <div className={`re-track ${kind}`} key={kind}><span className="re-track-label">{kind === 'video' ? t('camera') : t('screen')}</span>
-      {assets.map(a => <div key={a.id} className={`re-clip ${a.error ? 'missing' : ''}`} style={{ left: pct(a.start_ms), width: pct(a.end_ms - a.start_ms) }} data-tooltip={`${a.relative || a.filename}\n${formatTime(a.start_ms)} – ${formatTime(a.end_ms)}`} onPointerDown={e => e.stopPropagation()} onClick={() => seek(a.start_ms)}>{a.user || kind}</div>)}
+      {assets.map(asset => <VideoTrackClip key={asset.id} asset={asset} duration={duration} seek={seek} />)}
     </div>)}
     <div className="re-track re-slide-track"><span className="re-track-label">{t('slides')}</span>
       {presentations.map((presentation, i) => {
@@ -355,7 +358,8 @@ function Editor() {
   const videoTitles = useExternalVideoTitles(videos, recording?.id, loadExternalVideoTitle);
   const originalContent = useMemo(() => recording ? originalContentSegments(recording) : [], [recording]);
   const contentSegments = useMemo(() => applyContentOverrides(originalContent, edit.content_overrides), [originalContent, edit.content_overrides]);
-  const contentBand = useMemo(() => displayContentSegments(contentSegments), [contentSegments]);
+  const contentBand = useMemo(() => displayContentSegments(markMissingScreenVideo(contentSegments, recording?.assets || [])), [contentSegments, recording]);
+  const missingScreenRanges = useMemo(() => retainedScreenVideoGaps(recording?.assets || [], clock.ranges, duration), [recording, clock, duration]);
   const currentContent = contentAt(contentSegments, time);
   const primary = useMemo(() => audio ? audioAdapter(audio, duration) : null, [audio, duration]);
   const getPrimary = useCallback(() => primary, [primary]);
@@ -567,9 +571,11 @@ function Editor() {
           <button disabled={!!busy || rebuilding} onClick={reset}>{t('confirmReset')}</button>{error && <p className="re-error" role="alert">{displayMessage(error)}</p>}
         </EditorDialog>}
         {rebuildReview && <EditorDialog className="re-review re-rebuild-review" title={t('rebuildReviewTitle')} onClose={() => setRebuildReview(false)}><p>{t('rebuildReviewDetails')}</p><p className="re-warnings">{t('rebuildWarning')}</p><p className="re-warnings">{t('rebuildPublishedWarning')}</p>{recording.recording_title && <p>{t('rebuildKeepTitle', { title: recording.recording_title })}</p>}
+          <MissingScreenVideoWarning ranges={missingScreenRanges} />
           <button className="re-primary" disabled={!!rebuildBlock} onClick={rebuild}>{t('confirmRebuild')}</button>{error && <p className="re-error" role="alert">{displayMessage(error)}</p>}
         </EditorDialog>}
         {review && <EditorDialog className="re-review re-save-review" title={t('reviewTitle')} onClose={() => setReview(false)}><p>{t('reviewCounts', { record: edit.record_ranges.length, beep: edit.beep_ranges.length })}</p><p>{t('reviewDetails')}</p>{edit.content_overrides.length > 0 && <p>{t('contentSaveReview', { count: edit.content_overrides.length })}</p>}
+          <MissingScreenVideoWarning ranges={missingScreenRanges} />
           {edit.cut_chime_gaps.length > 0 && <><p>{t('cutChimeSound')}: {t(`cutChimeSound_${edit.cut_chime_sound}`)}</p><p className="re-warnings">{t('cutChimeWarning')}</p></>}
           {edit.beep_ranges.length > 0 && <p className="re-warnings">{t('reviewAudioWarning')}</p>}
           {recording.beep_ranges.length > 0 && !edit.beep_ranges.length && <p>{t('reviewAudioRestore')}</p>}

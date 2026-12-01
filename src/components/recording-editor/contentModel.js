@@ -64,7 +64,7 @@ export function contentAt(segments, time) {
 export function displayContentSegments(segments) {
   return segments.reduce((all, segment) => {
     const previous = all[all.length - 1];
-    if (previous && previous.end_ms === segment.start_ms && ['source', 'edited', 'original_source', 'inferred', 'available'].every(key => previous[key] === segment[key])) previous.end_ms = segment.end_ms;
+    if (previous && previous.end_ms === segment.start_ms && ['source', 'edited', 'original_source', 'inferred', 'available', 'missing_video'].every(key => previous[key] === segment[key])) previous.end_ms = segment.end_ms;
     else all.push({ ...segment });
     return all;
   }, []);

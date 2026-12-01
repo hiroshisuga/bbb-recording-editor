@@ -116,6 +116,10 @@ test.each(['deskshare', 'video'])('a held %s frame is labelled as ended without 
   await render({ clip: { ...clip, kind }, time: 1800000 });
   expect(status().dataset.state).toBe('ended');
   expect(status().textContent).toContain('Holding last frame');
+  if (kind === 'deskshare') {
+    expect(status().textContent).toContain('Last frame for reference');
+    expect(status().textContent).toContain('published recording may be blank');
+  } else expect(container.querySelector('.re-video-reference')).toBeNull();
   expect(status().textContent).not.toMatch(/behind|about 0 s|Offset:|Audio offset:/);
   await event('seeking', { seeking: true });
   expect(status().dataset.state).toBe('seeking');

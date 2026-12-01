@@ -519,6 +519,22 @@ module RecordingEditor
       relative
     end
 
+    # ffprobe's per-video duration can be shorter than the container's audio.
+    # Matroska DURATION tags are end timestamps; stream.duration is a span.
+    # Read existing probe metadata only, without scanning every video packet.
+    def video_end_pts(info, video)
+      return nil unless video
+      tag = video.dig('tags', 'DURATION').to_s.match(/\A(\d+):([0-5]\d):([0-5]\d(?:\.\d+)?)\z/)
+      finish = tag && tag[1].to_i * 3600 + tag[2].to_i * 60 + tag[3].to_f
+      if finish.nil?
+        span = Float(video['duration'], exception: false)
+        start = Float(video['start_time'] || info.dig('format', 'start_time') || 0, exception: false)
+        finish = start + span if start&.finite? && span&.finite? && span >= 0
+      end
+      finish ||= Float(info.dig('format', 'duration'), exception: false)
+      finish if finish&.finite? && finish >= 0
+    end
+
     def assets
       return @assets if @assets
       @assets = []
@@ -553,6 +569,7 @@ module RecordingEditor
             info = repo.probe(repo.raw_file(id, asset['relative']))
             streams = info.fetch('streams', [])
             audio = streams.find { |s| s['codec_type'] == 'audio' }
+            video = streams.find { |s| s['codec_type'] == 'video' }
             asset['audio_count'] = streams.count { |s| s['codec_type'] == 'audio' }
             asset['has_audio'] = !audio.nil?
             asset['has_video'] = streams.any? { |s| s['codec_type'] == 'video' }
@@ -562,6 +579,7 @@ module RecordingEditor
             seconds = info.dig('format', 'duration') || streams.filter_map { |s| s['duration'] }.max
             asset['file_duration_ms'] = (Float(seconds) * 1000).round if seconds
             asset['start_pts'] = Float(info.dig('format', 'start_time') || 0)
+            asset['video_end_pts'] = video_end_pts(info, video)
             asset['url'] = repo.file_url(id, asset['relative'])
           rescue Error, ArgumentError => e
             asset['error'] = "素材を調査できません: #{e.message}"

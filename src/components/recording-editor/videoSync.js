@@ -4,6 +4,11 @@
 export function videoTarget(clip, time, duration) {
   const origin = Math.max(0, Number(clip.start_pts) || 0);
   const requested = origin + Math.max(0, (time - clip.start_ms) / 1000);
+  // An audio track can outlast the video in the same container. Use the known
+  // video-stream end for holding and diagnostics as well as the timeline band.
+  if (Number.isFinite(clip.video_end_pts) && clip.video_end_pts >= origin) {
+    duration = Number.isFinite(duration) && duration >= origin ? Math.min(duration, clip.video_end_pts) : clip.video_end_pts;
+  }
   const hasEnd = Number.isFinite(duration) && duration >= origin;
   return {
     origin,
