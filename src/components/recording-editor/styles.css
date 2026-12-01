@@ -80,6 +80,10 @@
 .re-video-buffer--compact>span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .re-video-buffer[data-state=waiting],.re-video-buffer[data-state=seeking] { color:#ffe0a3; }
 .re-video-buffer[data-state=catchingUp],.re-video-buffer[data-state=syncing] { color:#a9e9ff; }
+.re-video-buffer .re-video-reference { flex-basis:100%; color:#e9cca3; }
+.recording-editor .re-clip.re-clip-no-video,.recording-editor .re-clip.re-clip-no-video:hover:not(:disabled) { background:repeating-linear-gradient(135deg,#39434e 0,#39434e 6px,#26313c 6px,#26313c 12px); border-color:#95a0ad; border-left:2px solid #c4ccd5; color:#e0e5ea; }
+.recording-editor .re-content-segment.re-content-missing-video,.recording-editor .re-content-segment.re-content-missing-video:hover:not(:disabled) { background:repeating-linear-gradient(135deg,#39434e 0,#39434e 6px,#26313c 6px,#26313c 12px); border-color:#95a0ad; color:#e0e5ea; }
+.re-missing-screen-warning ul { margin:6px 0 0; padding-left:20px; font-size:12px; font-variant-numeric:tabular-nums; }
 .re-placeholder { width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#8395a9; font-size:13px; }
 .re-slide { position:relative; width:100%; height:100%; background:#000; }
 /* Tldraw image containers explicitly enable pointer events; let page scrolling pass through. */
@@ -111,7 +115,7 @@
 .beep_ranges .re-bar:focus-visible { outline:2px solid #ffe4b7; outline-offset:2px; }
 .beep_ranges .re-bar { background:#98652a; border-color:#e5b261; color:#ffe9c7; }.re-bar>span { pointer-events:none; }
 .recording-editor .re-handle { position:absolute; top:-2px; height:18px; width:7px; padding:0; border-radius:2px; background:#cbf5e7; border:0; cursor:ew-resize; z-index:4; }.re-handle.left { left:-2px; }.re-handle.right { right:-2px; }.beep_ranges .re-handle { background:#ffe4b7; }
-.re-clip { position:absolute; top:15px; bottom:3px; background:#344e83; border:1px solid #6892c1; color:#cfdfef; font-size:9px; padding:0 4px; overflow:hidden; white-space:nowrap; cursor:pointer; }.deskshare .re-clip { background:#674580; border-color:#a084c1; }.re-clip.missing { background:#573039; border-style:dashed; }
+.recording-editor .re-clip { text-align:left; border-radius:1px; position:absolute; top:15px; bottom:3px; background:#344e83; border:1px solid #6892c1; color:#cfdfef; font-size:9px; padding:0 4px; overflow:hidden; white-space:nowrap; cursor:pointer; }.deskshare .re-clip { background:#674580; border-color:#a084c1; }.re-clip.missing { background:#573039; border-style:dashed; }
 .recording-editor .re-event-marker { position:absolute; top:18px; width:5px; height:12px; background:#b8ce7a; border:0; padding:0; }
 .re-external-track,.re-slide-track { height:43px; }
 .recording-editor .re-external-ribbon,.recording-editor .re-presentation-ribbon { position:absolute; top:18px; height:21px; min-width:2px; border:0; border-radius:2px; padding:0 5px; background:#64713b; color:#f3ffcc; font-size:11px; line-height:21px; text-align:left; overflow:hidden; text-overflow:ellipsis; }

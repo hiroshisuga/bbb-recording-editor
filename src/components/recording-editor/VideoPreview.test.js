@@ -228,6 +228,16 @@ test('crossing EOF during a slow seek positions the final frame after the pendin
   expect(HTMLMediaElement.prototype.load).not.toHaveBeenCalled();
 });
 
+test('holds at the video stream end when audio in the same container lasts longer', async () => {
+  await render({ time: 21000, playing: true, clip: { ...clip, end_ms: 60000, video_end_pts: 10 } });
+  await event('loadedmetadata', { ready: 4, duration: 30 });
+  expect(state(video()).writes).toEqual([10]);
+  expect(state(video()).paused).toBe(true);
+  expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+  await event('seeked', { seeking: false });
+  expect(container.querySelector('.re-video-reference').textContent).toContain('Last frame for reference');
+});
+
 test('crossing EOF stops catch-up and stale warnings, positions at the last frame once, and respects duration changes', async () => {
   await render({ playing: true, time: 1000, clip: { ...clip, end_ms: 100000 } });
   await event('loadedmetadata', { ready: 4 });

@@ -1079,6 +1079,42 @@ test('warnings, save review, errors and completed messages follow the selected l
 });
 
 
+const shortScreen = { id: 'short-screen', kind: 'deskshare', start_ms: 1000, end_ms: 59000,
+  has_video: true, file_duration_ms: 20000, video_end_pts: 20, start_pts: 0, url: '/short.webm', relative: 'deskshare/short.webm' };
+
+test('missing screen video is distinct in both tracks and raw review lists only kept gaps without blocking save', async () => {
+  await openCuts({ assets: [shortScreen], record_ranges_persisted: false });
+  const missing = container.querySelector('.deskshare .re-clip-no-video');
+  expect(missing.textContent).toBe('映像データなし');
+  expect(missing.getAttribute('aria-label')).toContain('00:00:21.000 – 00:00:59.000');
+  expect(container.querySelector('.re-content-missing-video').textContent).toBe('映像データなし');
+  expect(container.querySelector('.re-missing-screen-warning')).toBeNull();
+  await click('rawデータへ保存…');
+  const warning = container.querySelector('.re-save-review .re-missing-screen-warning');
+  expect(warning.textContent).toContain('完成録画の画像を保証するものではありません');
+  expect([...warning.querySelectorAll('li')].map(node => node.textContent)).toEqual([
+    '00:00:21.000 → 00:00:30.000', '00:00:40.000 → 00:00:59.000',
+  ]);
+  expect(button('バックアップを作成して保存').disabled).toBe(false);
+  expect(calls.some(call => call.url.endsWith('/save'))).toBe(false);
+  await language('en');
+  expect(warning.textContent).toContain('Kept intervals include missing screen-sharing video');
+  expect(warning.textContent).toContain('may show a blank image');
+  await click('Back up and save');
+  const saved = calls.find(call => call.url.endsWith('/save'));
+  expect(saved.payload.record_ranges).toEqual(cutRanges);
+});
+
+test('rebuild also warns about kept missing video, and excluding that interval removes the warning', async () => {
+  await openCuts({ assets: [shortScreen] });
+  await click('録画を再構築…');
+  expect(container.querySelector('.re-rebuild-review .re-missing-screen-warning')).not.toBeNull();
+  await click('閉じる');
+  await openCuts({ assets: [shortScreen], record_ranges: [{ start_ms: 1000, end_ms: 21000 }], record_ranges_persisted: false });
+  await click('rawデータへ保存…');
+  expect(container.querySelector('.re-save-review .re-missing-screen-warning')).toBeNull();
+});
+
 test('raw review explains audio file changes before sending a save request', async () => {
   await selectRange();
   await click('ピー音を追加');

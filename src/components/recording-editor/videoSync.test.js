@@ -12,6 +12,13 @@ test.each([NaN, Infinity])('unknown duration %s does not stop playback or infer 
     .toEqual({ origin: 600, position: 660, pastEnd: false });
 });
 
+test('a known video stream end stops the preview even when container audio continues', () => {
+  expect(videoTarget({ start_ms: 1000, start_pts: 600, video_end_pts: 620 }, 31000, 660))
+    .toEqual({ origin: 600, position: 620, pastEnd: true });
+  expect(videoTarget({ start_ms: 1000, start_pts: 0, video_end_pts: 20 }, 31000, Infinity))
+    .toEqual({ origin: 0, position: 20, pastEnd: true });
+});
+
 // The previous controller is a reference for recovery time, not a second
 // implementation of the adaptive policy under test.
 function previousRate(rate, drift, ahead) {

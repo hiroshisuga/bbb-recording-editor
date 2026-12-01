@@ -56,5 +56,6 @@ export default function VideoBufferStatus({ videoRef, clip, time, playing, rate 
     <span>{t(`videoBufferAhead${suffix}`, { seconds: sample?.ahead ?? '—' })}</span>
     {state !== 'ended' && <span>{difference}</span>}
     <span>{t(`videoState_${state}${stateSuffix}`, { rate: sample?.videoRate ?? rate })}</span>
+    {state === 'ended' && clip.kind === 'deskshare' && <span className="re-video-reference" title={t('screenVideoReferenceHint')}>{t('screenVideoReference')}</span>}
   </div>;
 }
