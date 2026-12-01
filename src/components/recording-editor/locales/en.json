@@ -195,7 +195,7 @@
   "videoState_catchingUp": "Catching up to audio (video {rate}×)",
   "videoState_syncing": "Synchronizing with audio (video {rate}×)",
   "videoState_playing": "Playing",
-  "videoState_ended": "Video ended",
+  "videoState_ended": "Holding last frame",
   "videoState_error": "Video error",
   "videoSyncWarning": "Screen sharing remains out of sync with audio. Check the video buffer and playback status. Audio playback continues.",
   "videoSyncDismiss": "Dismiss",

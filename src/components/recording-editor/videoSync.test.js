@@ -1,4 +1,16 @@
-import { synchronizationRate } from './videoSync';
+import { synchronizationRate, videoTarget } from './videoSync';
+
+test.each([0, 600])('the raw clock reaches and holds the exact last frame with origin %s', origin => {
+  const clip = { start_ms: 1000, start_pts: origin };
+  expect(videoTarget(clip, 30500, origin + 30)).toEqual({ origin, position: origin + 29.5, pastEnd: false });
+  expect(videoTarget(clip, 31000, origin + 30)).toEqual({ origin, position: origin + 30, pastEnd: true });
+  expect(videoTarget(clip, 2000000, origin + 30)).toEqual({ origin, position: origin + 30, pastEnd: true });
+});
+
+test.each([NaN, Infinity])('unknown duration %s does not stop playback or infer an end from buffering', duration => {
+  expect(videoTarget({ start_ms: 1000, start_pts: 600 }, 61000, duration))
+    .toEqual({ origin: 600, position: 660, pastEnd: false });
+});
 
 // The previous controller is a reference for recovery time, not a second
 // implementation of the adaptive policy under test.

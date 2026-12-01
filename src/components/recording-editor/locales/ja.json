@@ -195,7 +195,7 @@
   "videoState_catchingUp": "音声に追いつくため増速中（映像{rate}倍速）",
   "videoState_syncing": "音声への同期を調整中（映像{rate}倍速）",
   "videoState_playing": "再生中",
-  "videoState_ended": "映像終了",
+  "videoState_ended": "最終フレームを保持",
   "videoState_error": "映像エラー",
   "videoSyncWarning": "画面共有と音声のずれが続いています。映像の先読みと再生状況を確認してください。音声の再生は継続します。",
   "videoSyncDismiss": "閉じる",

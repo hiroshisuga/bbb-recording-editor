@@ -7,7 +7,7 @@ import { EditorLanguageProvider, LANGUAGE_KEY } from './i18n';
 let container, root, props, clock;
 const states = new WeakMap();
 const state = video => {
-  if (!states.has(video)) states.set(video, { time: 0, ready: 0, seeking: false, paused: true, duration: 30, writes: [], ranges: [[0, 100]] });
+  if (!states.has(video)) states.set(video, { time: 0, ready: 0, seeking: false, paused: true, ended: false, duration: 30, writes: [], ranges: [[0, 100]] });
   return states.get(video);
 };
 const clip = { id: 'screen-one', kind: 'deskshare', start_ms: 1000, end_ms: 31000,
@@ -27,7 +27,7 @@ beforeEach(() => {
   localStorage.setItem(LANGUAGE_KEY, 'en');
   clock = 0;
   jest.spyOn(performance, 'now').mockImplementation(() => clock);
-  for (const [name, key] of Object.entries({ currentTime: 'time', readyState: 'ready', seeking: 'seeking', paused: 'paused', duration: 'duration' })) {
+  for (const [name, key] of Object.entries({ currentTime: 'time', readyState: 'ready', seeking: 'seeking', paused: 'paused', ended: 'ended', duration: 'duration' })) {
     jest.spyOn(HTMLMediaElement.prototype, name, 'get').mockImplementation(function get() { return state(this)[key]; });
   }
   jest.spyOn(HTMLMediaElement.prototype, 'buffered', 'get').mockImplementation(function get() {
@@ -37,13 +37,19 @@ beforeEach(() => {
   jest.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set').mockImplementation(function set(value) {
     const media = state(this);
     if (!media.ready) throw new DOMException('Metadata not loaded', 'InvalidStateError');
-    media.time = value; media.seeking = true; media.writes.push(value);
+    media.time = value; media.seeking = true; media.ended = false; media.writes.push(value);
   });
   jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(function load() {
-    Object.assign(state(this), { ready: 0, time: 0, seeking: false, paused: true });
+    Object.assign(state(this), { ready: 0, time: 0, seeking: false, paused: true, ended: false });
   });
   jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function pause() { state(this).paused = true; });
-  jest.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function play() { state(this).paused = false; return Promise.resolve(); });
+  jest.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function play() {
+    const media = state(this);
+    // Native play() restarts an ended element at zero, even without loop=true.
+    if (media.ended) { media.time = 0; media.ended = false; }
+    media.paused = false;
+    return Promise.resolve();
+  });
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
   props = { clip, time: 1000, playing: false, rate: 1 };
 });
@@ -150,7 +156,102 @@ test('paused fine seeks update at sub-200ms steps and clamp to media duration; n
   expect(state(video()).writes).toEqual([0.05]);
   await event('seeked', { seeking: false });
   await render({ time: 40000 });
-  expect(state(video()).writes[1]).toBeCloseTo(29.999);
+  expect(state(video()).writes[1]).toBe(30);
+});
+
+test.each(['deskshare', 'video'])('an ended %s holds its last frame while audio continues, including pause and resume', async kind => {
+  const screen = { ...clip, kind, start_ms: 90394, end_ms: 5659964 };
+  await render({ clip: screen, time: 1872963, playing: true });
+  await event('loadedmetadata', { ready: 4, duration: 1789.89, time: 1782.569 });
+  const plays = HTMLMediaElement.prototype.play.mock.calls.length;
+  // EOF can precede the next master-clock tick. Do not replay even here.
+  await render({ time: 1880084 });
+  await event('ended', { time: 1789.89, ended: true, paused: true });
+  expect(state(video()).time).toBe(1789.89);
+  for (const time of [1880584, 1890615, 3600000, 5659000]) {
+    clock += 12000;
+    await render({ time });
+  }
+  await render({ playing: false }); await render({ playing: true });
+  await render({ time: 4000000, seekVersion: 1 });
+  expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(plays);
+  expect(HTMLMediaElement.prototype.load).not.toHaveBeenCalled();
+  expect(state(video()).writes).toEqual([]);
+  expect(state(video()).paused).toBe(true);
+  expect(video().playbackRate).toBe(1);
+  expect(container.querySelector('[role="status"]')).toBeNull();
+  expect(container.querySelector('.re-video-buffer').textContent).toContain('Holding last frame');
+  // Seeking backward is still precise and resumes the requested playback rate.
+  await render({ time: 100394, seekVersion: 2 });
+  expect(state(video()).writes).toEqual([10]);
+  await event('seeked', { seeking: false });
+  expect(state(video()).paused).toBe(false);
+  expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(plays + 1);
+});
+
+test.each([0, 600])('seeking directly beyond EOF with origin %s loads the final frame once without autoplay', async origin => {
+  await render({ clip: { ...clip, start_pts: origin, end_ms: 100000 }, time: 80000, playing: true });
+  await event('loadedmetadata', { ready: 4, duration: origin + 30, time: origin });
+  expect(state(video()).writes).toEqual([origin + 30]);
+  expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+  for (const time of [81000, 82000]) await render({ time });
+  await event('seeked', { seeking: false });
+  await event('canplay');
+  await render({ playing: false }); await render({ playing: true });
+  await render({ time: 90000, seekVersion: 1 });
+  expect(state(video()).writes).toEqual([origin + 30]);
+  expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+  expect(HTMLMediaElement.prototype.load).not.toHaveBeenCalled();
+  // Paused fine-position edits must leave the held state as well.
+  await render({ time: 21000, playing: false, seekVersion: 2 });
+  await event('seeked', { seeking: false });
+  expect(state(video()).writes).toEqual([origin + 30, origin + 20]);
+  expect(state(video()).paused).toBe(true);
+  await render({ playing: true });
+  expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+});
+
+test('crossing EOF during a slow seek positions the final frame after the pending seek completes', async () => {
+  await render({ time: 21000, playing: true, clip: { ...clip, end_ms: 100000 } });
+  await event('loadedmetadata', { ready: 1 });
+  expect(state(video()).writes).toEqual([20]);
+  const plays = HTMLMediaElement.prototype.play.mock.calls.length;
+  await render({ time: 41000 });
+  expect(state(video()).writes).toEqual([20]);
+  expect(state(video()).paused).toBe(true);
+  await event('seeked', { seeking: false, ready: 4 });
+  expect(state(video()).writes).toEqual([20, 30]);
+  await event('seeked', { seeking: false });
+  await render({ time: 42000 });
+  expect(state(video()).writes).toEqual([20, 30]);
+  expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(plays);
+  expect(HTMLMediaElement.prototype.load).not.toHaveBeenCalled();
+});
+
+test('crossing EOF stops catch-up and stale warnings, positions at the last frame once, and respects duration changes', async () => {
+  await render({ playing: true, time: 1000, clip: { ...clip, end_ms: 100000 } });
+  await event('loadedmetadata', { ready: 4 });
+  await lagAt(4000); await lagAt(16000);
+  expect(container.querySelector('[role="status"]')).not.toBeNull();
+  expect(video().playbackRate).toBeGreaterThan(1);
+  await render({ time: 31000 });
+  expect(state(video()).writes).toEqual([30]);
+  expect(state(video()).paused).toBe(true);
+  expect(video().playbackRate).toBe(1);
+  expect(container.querySelector('[role="status"]')).toBeNull();
+  await event('seeked', { seeking: false });
+  await render({ time: 40000 });
+  expect(state(video()).writes).toEqual([30]);
+  await event('durationchange', { duration: 60 });
+  expect(state(video()).paused).toBe(false);
+  await render({ time: 70000, seekVersion: 1 });
+  await event('seeked', { seeking: false });
+  expect(state(video()).writes).toEqual([30, 60]);
+  expect(state(video()).paused).toBe(true);
+  // A different source must not inherit the previous source's held state.
+  await render({ clip: { ...clip, url: '/raw/deskshare/next.webm', start_ms: 69000 }, time: 70000 });
+  await event('loadedmetadata', { ready: 4, time: 1 });
+  expect(state(video()).paused).toBe(false);
 });
 
 test('a new user destination cancels the old raw-media load, coalesces updates, and resumes at the latest target', async () => {

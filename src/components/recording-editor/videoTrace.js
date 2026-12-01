@@ -1,3 +1,5 @@
+import { videoTarget } from './videoSync';
+
 // Opt-in, read-only diagnostics. Keep console entries as serialized snapshots:
 // DevTools can otherwise show an object's later values when it is expanded.
 let nextTraceId = 0;
@@ -37,9 +39,7 @@ export function createVideoTrace(video, getCurrent) {
       const current = getCurrent();
       const now = performance.now();
       if (event === 'seek-request') { seekNumber++; seekReason = extra.reason; seekAt = now; }
-      const origin = Math.max(0, Number(current.clip.start_pts) || 0);
-      let target = origin + Math.max(0, (current.time - current.clip.start_ms) / 1000);
-      if (Number.isFinite(video.duration) && video.duration >= origin) target = Math.min(target, Math.max(origin, video.duration - 0.001));
+      const { origin, position: target, pastEnd } = videoTarget(current.clip, current.time, video.duration);
       const buffered = video.buffered;
       const ranges = Array.from({ length: buffered.length }, (_, i) => [buffered.start(i), buffered.end(i)]);
       const ahead = position => {
@@ -58,7 +58,8 @@ export function createVideoTrace(video, getCurrent) {
         lastFrameTimeS: round(frameTime), frameDriftS: frameTime === null ? null : round(target - frameTime),
         frameAgeMs: frameAt === null ? null : round(now - frameAt),
         readyState: video.readyState, networkState: video.networkState,
-        seeking: video.seeking, paused: video.paused, requestedPlaying: current.playing,
+        seeking: video.seeking, paused: video.paused, ended: video.ended,
+        pastEnd, holdingEnd: current.holdingEnd ?? false, requestedPlaying: current.playing,
         requestedRate: current.rate, playbackRate: video.playbackRate, seekVersion: current.seekVersion,
         waiting: current.waiting, correctionWaitMs: round(Math.max(0, current.correctionAfter - now)),
         autoSeekInFlight: current.autoSeekInFlight, syncPolicy: current.syncPolicy ?? null,

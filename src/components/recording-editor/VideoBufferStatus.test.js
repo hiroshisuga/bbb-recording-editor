@@ -111,6 +111,21 @@ test('supports unknown duration, checks readiness without a waiting event, and r
   expect(status().dataset.state).toBe('waiting');
 });
 
+test.each(['deskshare', 'video'])('a held %s frame is labelled as ended without a misleading audio offset', async kind => {
+  media.time = 30;
+  await render({ clip: { ...clip, kind }, time: 1800000 });
+  expect(status().dataset.state).toBe('ended');
+  expect(status().textContent).toContain('Holding last frame');
+  expect(status().textContent).not.toMatch(/behind|about 0 s|Offset:|Audio offset:/);
+  await event('seeking', { seeking: true });
+  expect(status().dataset.state).toBe('seeking');
+  await event('seeked', { seeking: false });
+  expect(status().dataset.state).toBe('ended');
+  await render({ time: 6000 });
+  await event('seeked', { time: 5 });
+  expect(status().dataset.state).toBe('playing');
+});
+
 test('changing the source or retrying discards stale waiting status and cleans up listeners and timers', async () => {
   await render(); await event('waiting');
   const old = video;

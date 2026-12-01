@@ -1,3 +1,17 @@
+// Container timestamps can start after zero, and the recorded media can end
+// before BBB's sharing interval. Keep the unclamped end condition separate
+// from the seek destination so a held final frame is never played again.
+export function videoTarget(clip, time, duration) {
+  const origin = Math.max(0, Number(clip.start_pts) || 0);
+  const requested = origin + Math.max(0, (time - clip.start_ms) / 1000);
+  const hasEnd = Number.isFinite(duration) && duration >= origin;
+  return {
+    origin,
+    position: hasEnd ? Math.min(requested, duration) : requested,
+    pastEnd: hasEnd && requested >= duration,
+  };
+}
+
 // Browser-reported continuous time range, not a byte-accurate cache budget.
 export function bufferedAhead(video, position = video.currentTime) {
   const ranges = video.buffered;
