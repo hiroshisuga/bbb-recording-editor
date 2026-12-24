@@ -91,6 +91,38 @@ To update playback, choose **Save to raw…**, review the changes and confirm. W
 
 To undo all saved edits, choose **Status & notifications** → **Restore original state…**. This restores the raw files to their state before the first save in this editor. Rebuild to update playback. No additional raw save is needed.
 
+## Files and disk space
+
+Opening a meeting can create a preview cache even if you never save. **The first save to raw copies the original audio, webcam and screen share files**, so allow space for a second copy of that media plus previews, edited files and temporary audio mixes.
+
+By default, the editor stores the following files under `/var/lib/bbb-recording-editor/<meeting-id>/`. BBB’s raw cleanup does **not** remove this directory. It can retain sensitive original material after BBB deletes the raw recording. Restrict access and include it in your storage and retention plans.
+
+| When | Files in the meeting directory |
+| --- | --- |
+| Preview | `preview/<key>/audio.webm` and `peaks.json` cache the audio and overview waveform. Detailed waveform tiles appear on demand in `waveform-v1/*.json` under the same key. |
+| Save draft | `draft.json` holds the latest draft. |
+| First save to raw | `original-events.xml`, `original.json` and `original-media/` preserve the starting state for later edits and restoration. |
+| Save to raw | `saved.json` records the latest settings and `edit-*.json` keeps the save history. |
+| Restore original state | `reset-*/` archives the previous XML, settings, draft and generated media when present. `reset-*.json` records the operation. |
+| Rebuild | `rebuild-request.json` tracks the request and `title-restore-*.json` tracks title restoration by format. |
+
+**In BBB’s raw directory** (`/var/bigbluebutton/recording/raw/<meeting-id>/`), each raw save backs up `events.xml` as `events.xml.bak.*` before updating it. Audio edits can add `bbb-editor-*` files under `audio/` or `deskshare/`, including `audio/bbb-editor-cue-*.wav` for chimes. These files may be referenced by the current XML or earlier backups.
+
+**Intermediate files:** Preview generation writes `mix-*.filter` scripts and `mix-*.flac` audio in the preview cache. Successful generation removes the FLAC files but leaves the scripts. Raw saves use `staging-*/` in the meeting directory and normally remove it when the job ends. Interrupted jobs can leave temporary files behind.
+
+<details>
+<summary>Files installed by deploy.sh (default paths)</summary>
+
+- Application: `/opt/bbb-recording-editor/` (including `build-editor/`). The installer builds in `/opt/.bbb-recording-editor.stage-*` and uses `/run/bbb-recording-editor-install.lock`.
+- Configuration: `/etc/bbb-recording-editor.env`. Set `BBB_EDITOR_STATE_ROOT` and `BBB_EDITOR_RAW_ROOT` here for custom storage paths.
+- Nginx: `/etc/bigbluebutton/nginx/recording-editor.nginx` and `/etc/nginx/bbb-recording-editor.htpasswd`.
+- Service: `/etc/systemd/system/bbb-recording-editor.service` and `/etc/systemd/system/bbb-recording-editor.service.d/rebuild.conf`.
+- Rebuild helper: `/usr/local/sbin/bbb-recording-editor-rebuild` and `/etc/sudoers.d/bbb-recording-editor`.
+- Title restoration: `00_recording_editor_title.rb` in both `post_process/` and `post_publish/` under `/usr/local/bigbluebutton/core/scripts/`.
+- Deployment backups: `/var/backups/bbb-recording-editor/<timestamp-id>/` contains the installation report (`installation.json`) and any backed-up configuration. Updates retain the previous app in `/opt/bbb-recording-editor.previous-*/`.
+
+</details>
+
 ## About this project
 
 [BigBlueButton issue #26020](https://github.com/bigbluebutton/bigbluebutton/issues/26020) describes the original proposal for a visual editor to adjust recording intervals and redact audio. The screenshots in that issue show an earlier version of the editor. The current interface looks different.
