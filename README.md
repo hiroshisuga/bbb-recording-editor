@@ -2,7 +2,11 @@
 
 Trim a lecture, remove a break, or replace a spoken name with a beep. This browser-based editor runs on your BigBlueButton (BBB) server and works with the meeting’s raw files. When you’re ready, rebuild the recording for the standard BBB player.
 
-> **Development status:** This editor is still under active development. I expect more bugs to surface as people try it on different BBB installations. Please test it on a sample meeting first and back up your raw files before editing important recordings.
+> **Development status: Alpha testing**
+>
+> I have tested this editor on several of my own recordings and addressed the major issues I encountered. However, it has not yet been extensively tested in other environments, and additional bugs are likely to be discovered.
+>
+> Please try it on a test recording first and back up your raw data before editing important recordings. Feedback and bug reports are very welcome.
 
 ## Administrator access and privacy
 
