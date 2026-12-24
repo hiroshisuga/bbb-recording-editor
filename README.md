@@ -21,7 +21,17 @@ Trim a lecture, remove a break, or replace a spoken name with a beep. This brows
 
 Only meetings created with [full-duration capture](https://docs.bigbluebutton.org/development/recording/#how-do-i-change-the-startstop-recording-marks) enabled can include those extra segments. You can still edit existing recordings where raw media remains. Changing the setting cannot recover missing media.
 
-**Keep raw files long enough to edit.** BBB normally removes raw data 14 days after publication. To extend that window, set `published_days=30` (for example) in `/etc/default/bigbluebutton-cron-config`. For meetings without recording marks, set `unrecorded_days` separately. See [BBB’s retention settings](https://docs.bigbluebutton.org/administration/customize/#delete-raw-data-from-published-recordings).
+### Keep older recordings editable
+
+**Even with `recordFullDurationMedia=true`, BBB’s default raw data retention period is 14 days.** To edit older recordings, extend retention **before** BBB deletes the raw files. Changing this setting cannot restore raw files that are already gone, even if playback still works.
+
+For example, to keep raw data for published recordings for one year, create or edit `/etc/default/bigbluebutton-cron-config` and set:
+
+```sh
+published_days=365
+```
+
+BBB’s daily cleanup checks the age of `events.xml` and verifies that publishing completed. Meetings without recording marks have a separate 14-day limit. To keep those for a year too, set `unrecorded_days=365` in the same file. Longer retention uses more disk space. See [BBB’s retention settings](https://docs.bigbluebutton.org/administration/customize/#delete-raw-data-from-published-recordings).
 
 ## Install on a BBB server
 
