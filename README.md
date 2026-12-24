@@ -110,8 +110,7 @@ In BBB’s raw directory (`/var/bigbluebutton/recording/raw/<meeting-id>/`), eac
 
 Preview generation writes `mix-*.filter` scripts and `mix-*.flac` audio in the preview cache. Successful generation removes the FLAC files but leaves the scripts. Raw saves use `staging-*/` in the meeting directory and normally remove it when the job ends. Interrupted jobs can leave temporary files behind.
 
-<details>
-<summary>Files installed by deploy.sh (default paths)</summary>
+### Files installed by deploy.sh (default paths)
 
 - Application: `/opt/bbb-recording-editor/` (including `build-editor/`). The installer builds in `/opt/.bbb-recording-editor.stage-*` and uses `/run/bbb-recording-editor-install.lock`.
 - Configuration: `/etc/bbb-recording-editor.env`. Set `BBB_EDITOR_STATE_ROOT` and `BBB_EDITOR_RAW_ROOT` here for custom storage paths.
@@ -120,8 +119,6 @@ Preview generation writes `mix-*.filter` scripts and `mix-*.flac` audio in the p
 - Rebuild helper: `/usr/local/sbin/bbb-recording-editor-rebuild` and `/etc/sudoers.d/bbb-recording-editor`.
 - Title restoration: `00_recording_editor_title.rb` in both `post_process/` and `post_publish/` under `/usr/local/bigbluebutton/core/scripts/`.
 - Deployment backups: `/var/backups/bbb-recording-editor/<timestamp-id>/` contains the installation report (`installation.json`) and any backed-up configuration. Updates retain the previous app in `/opt/bbb-recording-editor.previous-*/`.
-
-</details>
 
 ## About this project
 
