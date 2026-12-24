@@ -9,6 +9,20 @@ Trim a lecture, remove a break, or replace a spoken name with a beep. This brows
 - **Shared content:** Preview slides, whiteboard drawings, screen sharing and webcams. Where both sources are available, choose slides or screen share for a selected interval.
 - **Cut chimes:** Right-click a cut boundary to add a sound, or use the ♪ menu to add chimes to all cuts. A chime brings back up to 0.125 seconds from each side of a gap. Video, slides and chat from those moments may be visible.
 
+## Before you record
+
+**The editor needs the meeting’s raw `events.xml` and media. A published recording alone is not enough.** The installer does not change BBB’s recording or retention settings.
+
+**Capture the whole meeting.** By default, BBB saves audio, webcams and screen sharing only while recording is on. To include material from before the first recording mark or during a pause, configure BBB **before creating the meeting**:
+
+1. Set `recordFullDurationMedia=true` in `/etc/bigbluebutton/bbb-web.properties`.
+2. When no meetings are running, restart BBB with `sudo bbb-conf --restart`.
+3. Create a meeting with recording enabled (`record=true`). Make sure your integration does not override `recordFullDurationMedia` with `false`. Let participants know that media is captured even while recording is off.
+
+Only meetings created with [full-duration capture](https://docs.bigbluebutton.org/development/recording/#how-do-i-change-the-startstop-recording-marks) enabled can include those extra segments. You can still edit existing recordings where raw media remains. Changing the setting cannot recover missing media.
+
+**Keep raw files long enough to edit.** BBB normally removes raw data 14 days after publication. To extend that window, set `published_days=30` (for example) in `/etc/default/bigbluebutton-cron-config`. For meetings without recording marks, set `unrecorded_days` separately. See [BBB’s retention settings](https://docs.bigbluebutton.org/administration/customize/#delete-raw-data-from-published-recordings).
+
 ## Install on a BBB server
 
 The editor is for server administrators. It targets BBB 4.x and also reads recording events shared with BBB 3.x. Switching between slides and screen share requires recordings made with BBB 3.x (3.0.14 or later) or 4.x.
@@ -29,7 +43,7 @@ To update, wait for save and rebuild jobs to finish, then run `git pull --ff-onl
 
 ## Try your first edit
 
-Start with a test meeting that still has its raw `events.xml` and media. A published recording alone is not enough. Extending an interval cannot recover audio or video that BBB never captured.
+Start with a test meeting that has raw media and at least one recording interval.
 
 1. Set **Raw data status** to **Raw present** and open the meeting. The first preview may take time to generate.
 2. To trim the introduction, pause where the talk begins. **Shift-click** the start of the waveform, then choose **Exclude from recording**.
