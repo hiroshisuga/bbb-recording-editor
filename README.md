@@ -2,6 +2,14 @@
 
 Trim a lecture, remove a break, or replace a spoken name with a beep. This browser-based editor runs on your BigBlueButton (BBB) server and works with the meeting’s raw files. When you’re ready, rebuild the recording for the standard BBB player.
 
+## Administrator access and privacy
+
+**Only administrators can use the editor.** If you ask an administrator to edit a recording, they can see and hear the original material, including sections excluded from playback and speech masked by beeps. With full-duration capture enabled, this may also include conversations from before recording started or while it was paused.
+
+Before requesting an edit, consider whether the meeting contains sensitive material and let participants know who can review it.
+
+We’d like users to be able to edit their own recordings. We haven’t yet found a reliable way to limit each user’s access to just the recordings they’re authorized to edit.
+
 ## What you can edit
 
 - **Recording intervals:** Keep multiple sections of a meeting and cut the gaps between them. Compare the original meeting time with the edited playback time.
