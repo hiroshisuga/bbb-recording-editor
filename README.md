@@ -70,7 +70,10 @@ To update, wait for save and rebuild jobs to finish, then run `git pull --ff-onl
 
 Start with a test meeting that has raw media and at least one recording interval.
 
-1. Set **Raw data status** to **Raw present** and open the meeting. The first preview may take time to generate.
+> [!NOTE]
+> **The first time you open a recording**, the server prepares the preview audio and generates the overview waveform. This can take a while, especially for long meetings or on a busy server. When you reopen the recording, the editor reuses the cached preview if the source audio and timing are unchanged.
+
+1. Set **Raw data status** to **Raw present** and open the meeting.
 2. To trim the introduction, pause where the talk begins. **Shift-click** the start of the waveform, then choose **Exclude from recording**.
 3. To add a section back, drag across either waveform and choose **Keep in recording**. Drag the interval edges to fine-tune the cut. Saving to raw requires at least one kept interval.
 4. For other edits, select a range and choose **Add beep** or **Change displayed content…**. To remove a beep, right-click its bar and choose **Delete beep**.
