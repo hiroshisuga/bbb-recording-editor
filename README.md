@@ -66,4 +66,10 @@ To update playback, choose **Save to raw…**, review the changes and confirm. W
 
 To undo all saved edits, choose **Status & notifications** → **Restore original state…**. This restores the raw files to their state before the first save in this editor. Rebuild to update playback. No additional raw save is needed.
 
+## About this project
+
+[BigBlueButton issue #26020](https://github.com/bigbluebutton/bigbluebutton/issues/26020) describes the original proposal for a visual editor to adjust recording intervals and redact audio. The screenshots in that issue show an earlier version of the editor. The current interface looks different.
+
+This independent project started from BigBlueButton’s [official playback application](https://github.com/bigbluebutton/bbb-playback). AI coding tools wrote most of the code for this editor.
+
 [Report an issue](https://github.com/hiroshisuga/bbb-recording-editor/issues) · [LGPL-3.0](LICENSE) · [開発記録詳細 (Japanese)](開発記録詳細.md)
